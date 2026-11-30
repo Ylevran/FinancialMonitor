@@ -8,12 +8,11 @@ public class TransactionProcessor(ITransactionRepository repository) : ITransact
 {
     private readonly ITransactionRepository _repository = repository;
 
-    public async Task<Guid> ProcessTransactionAsync(double amount, string currency)
+    public async Task<Transaction> ProcessTransactionAsync(double amount, string currency)
     {
-        var guid = Guid.NewGuid();
-        var transaction = new Transaction(guid, amount, currency, TransactionStatus.Pending,
+        var transaction = new Transaction(Guid.NewGuid(), amount, currency, TransactionStatus.Pending,
             DateTime.UtcNow);
         await _repository.AddAsync(transaction);
-        return guid;
+        return transaction;
     }
 }

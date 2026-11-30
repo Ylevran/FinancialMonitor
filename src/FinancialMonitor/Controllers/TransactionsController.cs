@@ -13,7 +13,7 @@ public class TransactionsController(ITransactionProcessor processor) : Controlle
     [HttpPost("add")]
     public async Task<IActionResult> Add(AddTransactionRequest request)
     {
-        await _processor.ProcessTransactionAsync(request.Amount, request.Currency);
-        return Created();
+        var transaction = await _processor.ProcessTransactionAsync(request.Amount, request.Currency);
+        return StatusCode(201, transaction);
     }
 }

@@ -1,6 +1,8 @@
-﻿namespace FinancialMonitor.Services;
+﻿using FinancialMonitor.Domain.Models;
+
+namespace FinancialMonitor.Services;
 
 public interface ITransactionProcessor
 {
-    Task<Guid> ProcessTransactionAsync(double amount, string currency);
+    Task<Transaction> ProcessTransactionAsync(double amount, string currency);
 }
