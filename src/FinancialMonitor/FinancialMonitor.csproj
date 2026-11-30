@@ -6,4 +6,10 @@
         <Nullable>enable</Nullable>
     </PropertyGroup>
 
+    <ItemGroup>
+      <Folder Include="Controllers\" />
+      <Folder Include="Persistence\" />
+      <Folder Include="Services\" />
+    </ItemGroup>
+
 </Project>
