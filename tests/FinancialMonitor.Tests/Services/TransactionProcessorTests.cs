@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices.JavaScript;
 using System.Threading.Channels;
 using FinancialMonitor.Domain.Enums;
 using FinancialMonitor.Domain.Models;
@@ -15,24 +14,26 @@ public class TransactionProcessorTests
 {
     private readonly ITransactionRepository _repository = Substitute.For<ITransactionRepository>();
 
-    private readonly ChannelWriter<Transaction> _channelWriter =
-        Substitute.For<ChannelWriter<Transaction>>();
+    private readonly Channel<TransactionNotification> _channel =
+        Channel.CreateUnbounded<TransactionNotification>();
 
-    private readonly FakeTimeProvider _timeProvider = new FakeTimeProvider();
-
+    private readonly PendingTransactionStore _pendingStore = new();
+    private readonly FakeTimeProvider _timeProvider = new();
     private readonly TransactionProcessor _sut;
 
     public TransactionProcessorTests()
     {
-        _sut = new TransactionProcessor(_repository, _channelWriter, _timeProvider);
+        _sut = new TransactionProcessor(_repository, _channel.Writer, _pendingStore, _timeProvider);
     }
 
     [Fact]
-    public async Task ProcessTransactionAsync_ShouldReturnCorrectTransaction_WhenCalled()
+    public async Task ProcessTransactionAsync_ShouldReturnPendingTransaction_WhenCalled()
     {
         // Arrange
         var now = DateTime.UtcNow;
         _timeProvider.AdjustTime(now);
+        var tcs = new TaskCompletionSource();
+        _repository.AddAsync(Arg.Any<Transaction>()).Returns(tcs.Task);
 
         // Act
         var result = await _sut.ProcessTransactionAsync(42.5, "EUR");
@@ -42,13 +43,48 @@ public class TransactionProcessorTests
         result.UtcTimestamp.Should().Be(now);
         result.Amount.Should().Be(42.5);
         result.Currency.Should().Be("EUR");
-        result.Status.Should().Be(TransactionStatus.Completed);
-        await _repository.Received(1).AddAsync(result);
-        await _channelWriter.Received(1).WriteAsync(result);
+        result.Status.Should().Be(TransactionStatus.Pending);
+        _pendingStore.GetById(result.TransactionId).Should().NotBeNull();
+
+        tcs.SetResult();
     }
 
     [Fact]
-    public async Task ProcessTransactionAsync_ShouldReturnFailedStatus_WhenRepositoryThrows()
+    public async Task ProcessTransactionAsync_ShouldWriteAddedNotification_WhenCalled()
+    {
+        //Arrange
+        var tcs = new TaskCompletionSource();
+        _repository.AddAsync(Arg.Any<Transaction>()).Returns(tcs.Task);
+
+        // Act
+        await _sut.ProcessTransactionAsync(10.0, "USD");
+
+        // Assert
+        var notification = await _channel.Reader.ReadAsync();
+        notification.EventType.Should().Be(NotificationEventType.Added);
+        notification.Transaction.Status.Should().Be(TransactionStatus.Pending);
+
+        tcs.SetResult();
+    }
+
+    [Fact]
+    public async Task ProcessTransactionAsync_ShouldWriteCompletedUpdate_WhenDbSucceeds()
+    {
+        // Act
+        var result = await _sut.ProcessTransactionAsync(10.0, "USD");
+
+        // Assert
+        var added = await _channel.Reader.ReadAsync();
+        added.EventType.Should().Be(NotificationEventType.Added);
+
+        var updated = await _channel.Reader.ReadAsync();
+        updated.EventType.Should().Be(NotificationEventType.StatusUpdated);
+        updated.Transaction.Status.Should().Be(TransactionStatus.Completed);
+        _pendingStore.GetById(result.TransactionId).Should().BeNull();
+    }
+
+    [Fact]
+    public async Task ProcessTransactionAsync_ShouldWriteFailedUpdate_WhenDbThrows()
     {
         // Arrange
         _repository.AddAsync(Arg.Any<Transaction>()).Returns(_ => throw new Exception("db error"));
@@ -57,7 +93,12 @@ public class TransactionProcessorTests
         var result = await _sut.ProcessTransactionAsync(10.0, "USD");
 
         // Assert
-        result.Status.Should().Be(TransactionStatus.Failed);
-        await _channelWriter.Received(1).WriteAsync(result);
+        var added = await _channel.Reader.ReadAsync();
+        added.EventType.Should().Be(NotificationEventType.Added);
+
+        var updated = await _channel.Reader.ReadAsync();
+        updated.EventType.Should().Be(NotificationEventType.StatusUpdated);
+        updated.Transaction.Status.Should().Be(TransactionStatus.Failed);
+        _pendingStore.GetById(result.TransactionId).Should().BeNull();
     }
 }
