@@ -21,7 +21,12 @@ public class InMemoryTransactionRepository : ITransactionRepository
 
     public Task AddAsync(Transaction transaction)
     {
-        _store[transaction.TransactionId] = transaction;
+        if (!_store.TryAdd(transaction.TransactionId, transaction))
+        {
+            throw new InvalidOperationException(
+                $"Transaction with ID '{transaction.TransactionId}' already exists.");
+        }
+
         return Task.CompletedTask;
     }
 }
