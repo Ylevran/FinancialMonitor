@@ -3,6 +3,7 @@ using FinancialMonitor.Domain.Models;
 using FinancialMonitor.Hubs;
 using FinancialMonitor.Persistence;
 using FinancialMonitor.Services;
+using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -10,13 +11,20 @@ var channel = Channel.CreateUnbounded<Transaction>();
 builder.Services.AddSingleton(channel.Reader);
 builder.Services.AddSingleton(channel.Writer);
 
+builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite("Data Source=financialmonitor.db"));
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
-builder.Services.AddSingleton<ITransactionRepository, InMemoryTransactionRepository>();
+builder.Services.AddSingleton<ITransactionRepository, SqliteTransactionRepository>();
 builder.Services.AddSingleton<ITransactionProcessor, TransactionProcessor>();
 builder.Services.AddHostedService<TransactionNotificationService>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
+}
 
 app.MapControllers();
 app.MapHub<TransactionHub>("/monitor");
