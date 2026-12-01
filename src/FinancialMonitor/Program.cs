@@ -7,14 +7,16 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-var channel = Channel.CreateUnbounded<Transaction>();
+var channel = Channel.CreateUnbounded<TransactionNotification>();
 builder.Services.AddSingleton(channel.Reader);
 builder.Services.AddSingleton(channel.Writer);
 
 builder.Services.AddDbContextFactory<AppDbContext>(o => o.UseSqlite("Data Source=financialmonitor.db"));
 builder.Services.AddControllers();
 builder.Services.AddSignalR();
-builder.Services.AddSingleton<ITransactionRepository, SqliteTransactionRepository>();
+builder.Services.AddSingleton<IPendingTransactionStore, PendingTransactionStore>();
+builder.Services.AddKeyedSingleton<ITransactionRepository, SqliteTransactionRepository>("db");
+builder.Services.AddSingleton<ITransactionRepository, CompositeTransactionRepository>();
 builder.Services.AddSingleton<ITransactionProcessor, TransactionProcessor>();
 builder.Services.AddHostedService<TransactionNotificationService>();
 

@@ -1,4 +1,4 @@
-﻿using System.Threading.Channels;
+using System.Threading.Channels;
 using FinancialMonitor.Domain.Enums;
 using FinancialMonitor.Domain.Models;
 using FinancialMonitor.Persistence;
@@ -7,17 +7,30 @@ namespace FinancialMonitor.Services;
 
 public class TransactionProcessor(
     ITransactionRepository repository,
-    ChannelWriter<Transaction> channelWriter,
+    ChannelWriter<TransactionNotification> channelWriter,
+    IPendingTransactionStore pendingStore,
     TimeProvider timeProvider) : ITransactionProcessor
 {
     private readonly ITransactionRepository _repository = repository;
-    private readonly ChannelWriter<Transaction> _channelWriter = channelWriter;
+    private readonly ChannelWriter<TransactionNotification> _channelWriter = channelWriter;
+    private readonly IPendingTransactionStore _pendingStore = pendingStore;
     private readonly TimeProvider _timeProvider = timeProvider;
 
     public async Task<Transaction> ProcessTransactionAsync(double amount, string currency)
     {
         var transaction = new Transaction(Guid.NewGuid(), amount, currency,
             TransactionStatus.Pending, _timeProvider.GetUtcNow().DateTime);
+
+        _pendingStore.Add(transaction);
+        await _channelWriter.WriteAsync(new TransactionNotification(transaction, NotificationEventType.Added));
+
+        _ = PersistAndNotifyAsync(transaction);
+
+        return transaction;
+    }
+
+    private async Task PersistAndNotifyAsync(Transaction transaction)
+    {
         try
         {
             await _repository.AddAsync(transaction);
@@ -28,7 +41,7 @@ public class TransactionProcessor(
             transaction.Status = TransactionStatus.Failed;
         }
 
-        await _channelWriter.WriteAsync(transaction);
-        return transaction;
+        _pendingStore.TryRemove(transaction.TransactionId, out _);
+        await _channelWriter.WriteAsync(new TransactionNotification(transaction, NotificationEventType.StatusUpdated));
     }
 }
