@@ -9,9 +9,9 @@ public class Transaction(
     TransactionStatus status,
     DateTime utcTimestamp)
 {
-    public Guid TransactionId { get; } = transactionId;
-    public double Amount { get; } = amount;
-    public string Currency { get; } = currency;
+    public Guid TransactionId { get; private set; } = transactionId;
+    public double Amount { get; private set; } = amount;
+    public string Currency { get; private set; } = currency;
     public TransactionStatus Status { get; set; } = status;
-    public DateTime UtcTimestamp { get; } = utcTimestamp;
+    public DateTime UtcTimestamp { get; private set; } = utcTimestamp;
 }
