@@ -1,6 +1,6 @@
 import type { Transaction } from "../types/transaction";
 
-const BASE_URL = "http://localhost:5000";
+const BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
 export async function addTransaction(
   amount: number,

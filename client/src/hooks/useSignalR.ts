@@ -6,7 +6,7 @@ import {
 } from "@microsoft/signalr";
 import type { Transaction } from "../types/transaction";
 
-const HUB_URL = "http://localhost:5000/monitor";
+const HUB_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000") + "/monitor";
 
 export function useSignalR(
   onAdded: (tx: Transaction) => void,

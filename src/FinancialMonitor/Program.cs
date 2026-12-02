@@ -12,8 +12,18 @@ var channel = Channel.CreateUnbounded<TransactionNotification>();
 builder.Services.AddSingleton(channel.Reader);
 builder.Services.AddSingleton(channel.Writer);
 
+var dbConn = builder.Configuration.GetConnectionString("Database");
 builder.Services.AddDbContextFactory<AppDbContext>(o =>
-    o.UseSqlite("Data Source=financialmonitor.db"));
+{
+    if (!string.IsNullOrEmpty(dbConn))
+    {
+        o.UseNpgsql(dbConn);
+    }
+    else
+    {
+        o.UseSqlite("Data Source=financialmonitor.db");
+    }
+});
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ClientApp", policy =>
@@ -24,14 +34,22 @@ builder.Services.AddCors(options =>
 });
 builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
-builder.Services.AddSignalR()
+var signalR = builder.Services.AddSignalR()
     .AddJsonProtocol(o => o.PayloadSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
+
+var redisConn = builder.Configuration.GetConnectionString("Redis");
+if (!string.IsNullOrEmpty(redisConn))
+{
+    signalR.AddStackExchangeRedis(redisConn);
+}
+
 builder.Services.AddSingleton<IPendingTransactionStore, PendingTransactionStore>();
 builder.Services.AddKeyedSingleton<ITransactionRepository, SqliteTransactionRepository>("db");
 builder.Services.AddSingleton<ITransactionRepository, CompositeTransactionRepository>();
 builder.Services.AddSingleton<ITransactionProcessor, TransactionProcessor>();
 builder.Services.AddHostedService<TransactionNotificationService>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
@@ -41,6 +59,7 @@ using (var scope = app.Services.CreateScope())
     db.Database.EnsureCreated();
 }
 
+app.MapHealthChecks("/health");
 app.UseCors("ClientApp");
 app.MapControllers();
 app.MapHub<TransactionHub>("/monitor");
