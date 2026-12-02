@@ -9,6 +9,11 @@ public class Transaction(
     TransactionStatus status,
     DateTime utcTimestamp)
 {
+    // Parameterless constructor for EF Core (Status is ignored in the DB model)
+    private Transaction() : this(default, default, string.Empty, default, default)
+    {
+    }
+
     public Guid TransactionId { get; private set; } = transactionId;
     public double Amount { get; private set; } = amount;
     public string Currency { get; private set; } = currency;

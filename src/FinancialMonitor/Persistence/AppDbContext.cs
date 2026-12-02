@@ -13,7 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options) : DbContext(op
         {
             entity.ToTable("Transactions");
             entity.HasKey(t => t.TransactionId);
-            entity.Property(t => t.Status).HasConversion<string>();
+            entity.Ignore(t => t.Status);
         });
     }
 }
