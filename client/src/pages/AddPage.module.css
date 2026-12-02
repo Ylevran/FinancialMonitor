@@ -1,33 +1,4 @@
 .panels {
   display: flex;
   gap: 48px;
-  margin-bottom: 32px;
-}
-
-.recent {
-  margin-top: 16px;
-}
-
-.recent h3 {
-  margin: 0 0 8px;
-}
-
-.list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.list li {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 6px 0;
-  border-bottom: 1px solid #f3f4f6;
-  font-size: 0.9rem;
-}
-
-.id {
-  font-family: monospace;
-  color: #6b7280;
 }

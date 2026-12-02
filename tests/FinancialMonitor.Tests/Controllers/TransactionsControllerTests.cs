@@ -51,4 +51,5 @@ public class TransactionsControllerTests
         // Assert
         await _processor.Received(1).ProcessTransactionAsync(99.9, "JPY");
     }
+
 }

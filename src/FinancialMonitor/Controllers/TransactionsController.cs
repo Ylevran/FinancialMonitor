@@ -13,7 +13,14 @@ public class TransactionsController(ITransactionProcessor processor) : Controlle
     [HttpPost("add")]
     public async Task<IActionResult> Add(AddTransactionRequest request)
     {
-        var transaction = await _processor.ProcessTransactionAsync(request.Amount, request.Currency);
-        return StatusCode(201, transaction);
+        try
+        {
+            var transaction = await _processor.ProcessTransactionAsync(request.Amount, request.Currency);
+            return StatusCode(201, transaction);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
     }
 }

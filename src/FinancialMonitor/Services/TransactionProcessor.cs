@@ -18,15 +18,36 @@ public class TransactionProcessor(
 
     public async Task<Transaction> ProcessTransactionAsync(double amount, string currency)
     {
+        ValidateAmount(amount);
+        ValidateCurrency(currency);
+
         var transaction = new Transaction(Guid.NewGuid(), amount, currency,
             TransactionStatus.Pending, _timeProvider.GetUtcNow().DateTime);
 
         _pendingStore.Add(transaction);
-        await _channelWriter.WriteAsync(new TransactionNotification(transaction, NotificationEventType.Added));
+        await _channelWriter.WriteAsync(
+            new TransactionNotification(transaction, NotificationEventType.Added));
 
         _ = PersistAndNotifyAsync(transaction);
 
         return transaction;
+    }
+
+    private static void ValidateCurrency(string currency)
+    {
+        if (!Enum.TryParse<Currency>(currency, out _))
+        {
+            throw new ArgumentException($"Currency '{currency}' is not supported.",
+                nameof(currency));
+        }
+    }
+
+    private static void ValidateAmount(double amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(amount), "Amount must be greater than 0.");
+        }
     }
 
     private async Task PersistAndNotifyAsync(Transaction transaction)
@@ -42,6 +63,7 @@ public class TransactionProcessor(
         }
 
         _pendingStore.TryRemove(transaction.TransactionId, out _);
-        await _channelWriter.WriteAsync(new TransactionNotification(transaction, NotificationEventType.StatusUpdated));
+        await _channelWriter.WriteAsync(
+            new TransactionNotification(transaction, NotificationEventType.StatusUpdated));
     }
 }

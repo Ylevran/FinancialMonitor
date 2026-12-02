@@ -1,16 +1,10 @@
 import { useState } from "react";
 import { addTransaction } from "../api/transactionApi";
-import type { Transaction } from "../types/transaction";
+import { CURRENCIES } from "../constants/currencies";
 import styles from "./BulkGenerator.module.css";
-
-const CURRENCIES = ["USD", "EUR", "GBP", "JPY", "CHF"];
 const BATCH_SIZE = 5;
 
-interface Props {
-  onCreated: (tx: Transaction) => void;
-}
-
-export function BulkGenerator({ onCreated }: Props) {
+export function BulkGenerator() {
   const [count, setCount] = useState(10);
   const [progress, setProgress] = useState<number | null>(null);
 
@@ -29,10 +23,7 @@ export function BulkGenerator({ onCreated }: Props) {
         }
       );
 
-      const results = await Promise.allSettled(batch);
-      for (const r of results) {
-        if (r.status === "fulfilled") onCreated(r.value);
-      }
+      await Promise.allSettled(batch);
       done += batch.length;
       setProgress(done);
     }

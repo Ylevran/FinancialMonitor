@@ -101,4 +101,29 @@ public class TransactionProcessorTests
         updated.Transaction.Status.Should().Be(TransactionStatus.Failed);
         _pendingStore.GetById(result.TransactionId).Should().BeNull();
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(-100.50)]
+    public async Task ProcessTransactionAsync_ShouldThrowArgumentOutOfRange_WhenAmountIsNotPositive(double amount)
+    {
+        // Act
+        var act = () => _sut.ProcessTransactionAsync(amount, "USD");
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>()
+            .WithParameterName("amount");
+    }
+
+    [Fact]
+    public async Task ProcessTransactionAsync_ShouldThrowArgumentException_WhenCurrencyIsInvalid()
+    {
+        // Act
+        var act = () => _sut.ProcessTransactionAsync(100, "INVALID");
+
+        // Assert
+        await act.Should().ThrowAsync<ArgumentException>()
+            .WithParameterName("currency");
+    }
 }

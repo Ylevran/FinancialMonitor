@@ -1,23 +1,24 @@
 import { useState } from "react";
 import { addTransaction } from "../api/transactionApi";
-import type { Transaction } from "../types/transaction";
+import { CURRENCIES } from "../constants/currencies";
 import styles from "./TransactionForm.module.css";
 
-interface Props {
-  onCreated: (tx: Transaction) => void;
-}
-
-export function TransactionForm({ onCreated }: Props) {
+export function TransactionForm() {
   const [amount, setAmount] = useState("100");
   const [currency, setCurrency] = useState("USD");
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setError("");
+    if (Number(amount) <= 0) {
+      setError("Amount must be greater than 0");
+      return;
+    }
     setSubmitting(true);
     try {
-      const tx = await addTransaction(Number(amount), currency);
-      onCreated(tx);
+      await addTransaction(Number(amount), currency);
     } finally {
       setSubmitting(false);
     }
@@ -31,6 +32,7 @@ export function TransactionForm({ onCreated }: Props) {
         <input
           type="number"
           step="0.01"
+          min="0.01"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
           required
@@ -38,13 +40,15 @@ export function TransactionForm({ onCreated }: Props) {
       </label>
       <label>
         Currency
-        <input
-          type="text"
-          value={currency}
-          onChange={(e) => setCurrency(e.target.value)}
-          required
-        />
+        <select value={currency} onChange={(e) => setCurrency(e.target.value)}>
+          {CURRENCIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
       </label>
+      {error && <p className={styles.error}>{error}</p>}
       <button type="submit" disabled={submitting}>
         {submitting ? "Submitting..." : "Submit"}
       </button>
